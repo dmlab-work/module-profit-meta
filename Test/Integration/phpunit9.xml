@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © DMLab. All rights reserved.
+ * Licensed under the Open Software License version 3.0 (OSL-3.0). See LICENSE.
+ */
+-->
+<!--
+Run from <magento>/dev/tests/integration, with the module at <magento>/m2-modules/module-profit-meta
+and DmLab_ProfitCore from its repository: its archive leaves out the tests these ones extend.
+    php ../../../vendor/bin/phpunit -c ../../../m2-modules/module-profit-meta/Test/Integration/phpunit9.xml
+Needs an empty database that allows triggers (MySQL: log-bin-trust-function-creators = 1) and its own search index
+prefix, both set in etc/install-config-mysql.php, with Magento_TwoFactorAuth and all other DmLab_* modules in its
+disable-modules. A read-only Magento needs writable dev/tests/integration/tmp, generated, var and app/code.
+This is the PHPUnit 9 (Magento 2.4.7) variant: the test framework hooks in as a listener there.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.3/phpunit.xsd"
+         bootstrap="../../../../dev/tests/integration/framework/bootstrap.php"
+         colors="true"
+         columns="max"
+         beStrictAboutTestsThatDoNotTestAnything="false"
+         cacheResultFile=".phpunit.cache/test-results"
+         stderr="true">
+    <testsuites>
+        <testsuite name="DmLab_ProfitMeta integration">
+            <directory suffix="Test.php">.</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <includePath>.</includePath>
+        <includePath>testsuite</includePath>
+        <ini name="date.timezone" value="America/Los_Angeles"/>
+        <ini name="memory_limit" value="-1"/>
+        <const name="TESTS_INSTALL_CONFIG_FILE" value="etc/install-config-mysql.php"/>
+        <const name="TESTS_POST_INSTALL_SETUP_COMMAND_CONFIG_FILE" value="etc/post-install-setup-command-config.php"/>
+        <const name="TESTS_GLOBAL_CONFIG_FILE" value="etc/config-global.php"/>
+        <const name="TESTS_GLOBAL_CONFIG_DIR" value="../../../app/etc"/>
+        <const name="TESTS_CLEANUP" value="disabled"/>
+        <const name="TESTS_MEM_LEAK_LIMIT" value=""/>
+        <const name="TESTS_EXTRA_VERBOSE_LOG" value="1"/>
+        <const name="TESTS_MAGENTO_MODE" value="developer"/>
+        <const name="TESTS_ERROR_LOG_LISTENER_LEVEL" value="-1"/>
+        <const name="USE_OVERRIDE_CONFIG" value="enabled"/>
+    </php>
+    <listeners>
+        <listener class="Magento\TestFramework\Event\PhpUnit"/>
+    </listeners>
+</phpunit>

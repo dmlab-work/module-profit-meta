@@ -1,0 +1,71 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © DMLab. All rights reserved.
+ * Licensed under the Open Software License version 3.0 (OSL-3.0). See LICENSE.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="dmlab_profit">
+            <group id="meta" translate="label" type="text" sortOrder="110" showInDefault="1" showInWebsite="1">
+                <label>Meta</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1"
+                       showInWebsite="1">
+                    <label>Send Profit to Meta</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Each order becomes the event "OrderProfit" with the profit as its value. Your "Purchase" events do not change. Orders of visitors who refused are never sent.</comment>
+                </field>
+                <field id="test_mode" translate="label comment" type="select" sortOrder="20" showInDefault="1"
+                       showInWebsite="1">
+                    <label>Test Mode</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Orders are sent as "OrderProfitTest" with the test event code, so that you can check them in Events Manager → Test events. These orders are not sent later.</comment>
+                </field>
+                <field id="dataset_id" translate="label comment" type="text" sortOrder="30" showInDefault="1"
+                       showInWebsite="1">
+                    <label>Dataset ID</label>
+                    <backend_model>DmLab\ProfitMeta\Model\Config\Backend\DatasetId</backend_model>
+                    <comment>The ID of the dataset (pixel) your site already uses, digits only.</comment>
+                </field>
+                <field id="access_token" translate="label comment" type="obscure" sortOrder="40" showInDefault="1"
+                       showInWebsite="1">
+                    <label>Access Token</label>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                    <comment>From Events Manager → your dataset → Settings → Conversions API → Generate access token. Stored encrypted.</comment>
+                </field>
+                <field id="test_event_code" translate="label comment" type="text" sortOrder="50" showInDefault="1"
+                       showInWebsite="1">
+                    <label>Test Event Code</label>
+                    <comment>From Events Manager → Test events. Needed for test mode only.</comment>
+                </field>
+                <field id="send_email" translate="label comment" type="select" sortOrder="60" showInDefault="1"
+                       showInWebsite="1">
+                    <label>Send Hashed Email</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>SHA-256 of the customer's email, for better matching.</comment>
+                </field>
+                <field id="send_phone" translate="label comment" type="select" sortOrder="70" showInDefault="1"
+                       showInWebsite="1">
+                    <label>Send Hashed Phone</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>SHA-256 of the billing phone, for better matching.</comment>
+                </field>
+                <field id="send_ip" translate="label comment" type="select" sortOrder="80" showInDefault="1"
+                       showInWebsite="1">
+                    <label>Send IP Address</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>The visitor's IP address, not hashed, for better matching.</comment>
+                </field>
+                <field id="test" translate="label comment" type="button" sortOrder="90" showInDefault="1"
+                       showInWebsite="1">
+                    <label>Connection</label>
+                    <frontend_model>DmLab\ProfitCore\Block\Adminhtml\System\Config\TestConnection</frontend_model>
+                    <attribute type="channel">meta</attribute>
+                    <comment>Asks Meta whether this token may work with this dataset. It sends no event.</comment>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

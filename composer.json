@@ -1,0 +1,46 @@
+{
+    "name": "dmlab/module-profit-meta",
+    "description": "Meta channel of the DMLab profit suite for Magento 2: sends the profit of an order from the server to the Conversions API as an event of its own.",
+    "keywords": [
+        "magento2",
+        "magento2-module",
+        "magento 2",
+        "meta",
+        "facebook",
+        "conversions api",
+        "capi",
+        "server-side tracking",
+        "profit",
+        "profit bidding",
+        "value optimization"
+    ],
+    "homepage": "https://github.com/dmlab-work/module-profit-meta",
+    "type": "magento2-module",
+    "license": "OSL-3.0",
+    "version": "0.0.1",
+    "support": {
+        "issues": "https://github.com/dmlab-work/module-profit-meta/issues",
+        "source": "https://github.com/dmlab-work/module-profit-meta"
+    },
+    "require": {
+        "php": "~8.2.0||~8.3.0||~8.4.0||~8.5.0",
+        "ext-json": "*",
+        "dmlab/module-profit-core": "~0.0.1",
+        "guzzlehttp/guzzle": "^7.5",
+        "magento/framework": "^103.0.7",
+        "magento/module-config": "^101.2.7",
+        "magento/module-store": "^101.1.7",
+        "psr/log": "^2.0||^3.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5||^12.5"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "DmLab\\ProfitMeta\\": ""
+        }
+    }
+}

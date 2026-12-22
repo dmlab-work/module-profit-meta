@@ -1,0 +1,19 @@
+{
+  "event_name": "OrderProfit",
+  "event_time": 1766398530,
+  "event_id": "3-000000123",
+  "action_source": "website",
+  "event_source_url": "https://shop.example/checkout/onepage/success/",
+  "user_data": {
+    "fbc": "fb.1.1554763741205.AbCdEfGhIjKlMnOpQrStUvWxYz1234567890",
+    "fbp": "fb.1.1558571054389.1098115397",
+    "client_ip_address": "203.0.113.7",
+    "client_user_agent": "Mozilla/5.0",
+    "em": ["309a0a5c3e211326ae75ca18196d301a9bdbd1a882a4d2569511033da23f0abd"],
+    "ph": ["254aa248acb47dd654ca3ea53f48c2c26d641d23d7e2e93a1ec56258df7674c4"]
+  },
+  "custom_data": {
+    "value": 12.34,
+    "currency": "EUR"
+  }
+}

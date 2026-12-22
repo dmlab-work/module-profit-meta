@@ -1,0 +1,10 @@
+{
+  "web": [
+    {
+      "event_name": "pLTVPurchase"
+    },
+    {
+      "event_name": "CompleteRegistration"
+    }
+  ]
+}

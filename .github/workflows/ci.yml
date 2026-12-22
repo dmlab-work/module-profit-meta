@@ -1,0 +1,192 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - run: composer validate
+
+      - name: Well-formed XML
+        run: |
+          find . -name '*.xml' -not -path './vendor/*' -print0 | xargs -0 php -r '
+            foreach (array_slice($argv, 1) as $file) {
+                if (!(new DOMDocument())->load($file)) { fwrite(STDERR, "Malformed XML: $file\n"); exit(1); }
+            }' --
+
+      - name: Magento coding standard
+        run: |
+          composer create-project -q --no-interaction --no-progress magento/magento-coding-standard "$RUNNER_TEMP/mcs"
+          "$RUNNER_TEMP/mcs/vendor/bin/phpcs" --standard=Magento2 --extensions=php,phtml \
+            --ignore='*/vendor/*' --runtime-set ignore_warnings_on_exit 1 .
+
+  test:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: bcmath, gd, intl, soap, sodium, xsl, zip
+          coverage: ${{ matrix.php == '8.4' && 'pcov' || 'none' }}
+
+      # Magento packages come from the public Mage-OS mirror: no repo.magento.com keys needed.
+      - name: Configure Magento packages
+        run: |
+          composer config repositories.mage-os composer https://mirror.mage-os.org/
+          composer config --no-plugins allow-plugins.magento/magento-composer-installer false
+          composer config --no-plugins allow-plugins.magento/composer-dependency-version-audit-plugin false
+
+      # CI installs must not count as Packagist downloads.
+      - run: composer config notify-on-install false
+
+      - uses: ramsey/composer-install@v4
+
+      - name: PHPUnit
+        run: vendor/bin/phpunit -c Test/Unit/phpunit.xml ${{ matrix.php == '8.4' && '--coverage-clover coverage.xml' || '' }}
+
+      - uses: codecov/codecov-action@v7
+        if: matrix.php == '8.4'
+        with:
+          files: coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  integration:
+    name: Integration (Magento ${{ matrix.magento }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 2.4.7 ships PHPUnit 9, which needs the listener-based config.
+          # libxml2 >= 2.13 rejects 2.4.7's esconfig.xsd, so 2.4.7 stays on ubuntu-24.04 (libxml2 2.9).
+          - { magento: '2.4.7', os: ubuntu-24.04, php: '8.3', mysql: '8.0', opensearch: '2', phpunit: phpunit9.xml }
+          - { magento: '2.4.9', os: ubuntu-latest, php: '8.5', mysql: '8.4', opensearch: '3', phpunit: phpunit.xml }
+    services:
+      mysql:
+        image: mysql:${{ matrix.mysql }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: magento_integration_tests
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost -proot"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+      opensearch:
+        image: opensearchproject/opensearch:${{ matrix.opensearch }}
+        env:
+          discovery.type: single-node
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+          DISABLE_SECURITY_PLUGIN: 'true'
+          DISABLE_INSTALL_DEMO_CONFIG: 'true'
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -sf http://localhost:9200/_cluster/health"
+          --health-interval 10s --health-timeout 5s --health-retries 30
+    defaults:
+      run:
+        working-directory: magento
+    steps:
+      # The integration phpunit.xml expects the module at <magento>/m2-modules/module-profit-meta.
+      - uses: actions/checkout@v7
+        with:
+          path: magento/m2-modules/module-profit-meta
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: bcmath, ftp, gd, intl, pdo_mysql, soap, sockets, sodium, xsl, zip
+          coverage: none
+
+      - name: Create Magento project
+        run: |
+          composer create-project -q --no-install --no-interaction --repository-url=https://mirror.mage-os.org/ \
+            magento/project-community-edition:${{ matrix.magento }} "$RUNNER_TEMP/project"
+          cp -a "$RUNNER_TEMP/project/." .
+          composer config repositories.profit-meta path m2-modules/module-profit-meta
+          composer require --no-update dmlab/module-profit-meta:@dev
+          # The tests extend those of the core, which its archive leaves out.
+          composer config preferred-install.dmlab/module-profit-core source
+
+      - id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-magento-${{ matrix.magento }}-${{ hashFiles('magento/composer.json') }}
+          restore-keys: composer-magento-${{ matrix.magento }}-
+
+      - run: composer config notify-on-install false
+
+      # Composer 2.9+ refuses releases under a security advisory: Magento 2.4.7 itself and a dependency of 2.4.9.
+      - run: composer config audit.block-insecure false
+
+      # The test framework of 2.4.7 reports a warning that cache-backend-file 1.4.9 suppresses.
+      - if: matrix.magento == '2.4.7'
+        run: composer require --no-update colinmollenhour/cache-backend-file:1.4.8
+
+      - run: composer install --no-interaction --no-progress
+
+      - name: Install config
+        run: |
+          cat > dev/tests/integration/etc/install-config-mysql.php <<'PHP'
+          <?php
+          return [
+              'db-host' => '127.0.0.1',
+              'db-user' => 'root',
+              'db-password' => 'root',
+              'db-name' => 'magento_integration_tests',
+              'backend-frontname' => 'backend',
+              'search-engine' => 'opensearch',
+              'opensearch-host' => '127.0.0.1',
+              'opensearch-port' => 9200,
+              'admin-user' => \Magento\TestFramework\Bootstrap::ADMIN_NAME,
+              'admin-password' => \Magento\TestFramework\Bootstrap::ADMIN_PASSWORD,
+              'admin-email' => \Magento\TestFramework\Bootstrap::ADMIN_EMAIL,
+              'admin-firstname' => \Magento\TestFramework\Bootstrap::ADMIN_FIRSTNAME,
+              'admin-lastname' => \Magento\TestFramework\Bootstrap::ADMIN_LASTNAME,
+              'disable-modules' => 'Magento_TwoFactorAuth',
+              'consumers-wait-for-messages' => '0',
+          ];
+          PHP
+
+      # One process per test class: the whole suite in one needs more than 1 GB of memory.
+      - name: PHPUnit integration
+        working-directory: magento/dev/tests/integration
+        run: |
+          module=../../../m2-modules/module-profit-meta/Test/Integration
+          failed=0
+          for test in "$module"/*Test.php; do
+            echo "::group::$(basename "$test")"
+            php ../../../vendor/bin/phpunit --do-not-cache-result -c "$module/${{ matrix.phpunit }}" "$test" || failed=1
+            echo "::endgroup::"
+          done
+          exit $failed
